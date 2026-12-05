@@ -1,7 +1,7 @@
 // 관리자가 승인한 회원(users/{uid}.approved === true)만 영상을 볼 수 있다.
 // 실제 접근 통제는 Firestore 규칙(firestore.rules)이 담당한다.
 // 승인 안 된 계정은 videos 문서 자체를 읽지 못하므로 영상 주소를 받을 수 없다.
-import { auth, db } from "./firebase.js";
+import { auth, db } from "/firebase.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js";
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 
