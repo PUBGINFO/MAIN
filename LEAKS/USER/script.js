@@ -59,7 +59,7 @@ onAuthStateChanged(auth, async (user) => {
   try {
     const me = await getDoc(doc(db, "users", user.uid));
     const profile = me.exists() ? me.data() : {};
-    if (profile.approved !== true) {
+    if (profile.role !== "admin" && profile.approved !== true) {
       say("영상 접근 승인 대기 중입니다. 관리자 승인 후 시청할 수 있습니다.", true);
       return;
     }
