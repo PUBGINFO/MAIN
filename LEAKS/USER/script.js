@@ -26,7 +26,28 @@ function startWatermark(text) {
   setInterval(move, 4000);
 }
 
+// 유튜브 일반/쇼츠/단축 주소를 iframe에서 재생되는 embed 주소로 바꾼다.
+function toEmbedUrl(url) {
+  try {
+    const u = new URL(url);
+    const host = u.hostname.replace(/^www\.|^m\./, "");
+    let id = "";
+    if (host === "youtu.be") id = u.pathname.slice(1);
+    else if (host === "youtube.com") {
+      if (u.pathname.startsWith("/shorts/")) id = u.pathname.split("/")[2];
+      else if (u.pathname.startsWith("/embed/")) id = u.pathname.split("/")[2];
+      else if (u.pathname.startsWith("/live/")) id = u.pathname.split("/")[2];
+      else id = u.searchParams.get("v") || "";
+    }
+    if (/^[A-Za-z0-9_-]{6,20}$/.test(id)) {
+      return "https://www.youtube.com/embed/" + id + "?rel=0&playsinline=1";
+    }
+  } catch (_) {}
+  return url;
+}
+
 function mountVideo(url) {
+  url = toEmbedUrl(url);
   const isFile = /\.(mp4|webm|m3u8)(\?|$)/i.test(url);
   let node;
   if (isFile) {
