@@ -95,7 +95,7 @@ onAuthStateChanged(auth, async (user) => {
     document.getElementById("title").textContent = v.title || "영상 시청";
     say("");
     mountVideo(v.url);
-    startWatermark(profile.username || user.email || user.uid.slice(0, 8));
+    startWatermark("PUBG INFO");
   } catch (e) {
     console.error(e);
     say(e.code === "permission-denied" ? "시청 권한이 없습니다." : "영상을 불러오지 못했습니다.", true);
