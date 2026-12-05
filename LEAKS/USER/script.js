@@ -40,7 +40,7 @@ function toEmbedUrl(url) {
       else id = u.searchParams.get("v") || "";
     }
     if (/^[A-Za-z0-9_-]{6,20}$/.test(id)) {
-      return "https://www.youtube.com/embed/" + id + "?rel=0&playsinline=1";
+      return "https://www.youtube.com/embed/" + id + "?rel=0&playsinline=1&controls=0&fs=0&disablekb=1&iv_load_policy=3";
     }
   } catch (_) {}
   return url;
