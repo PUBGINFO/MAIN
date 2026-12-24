@@ -1946,96 +1946,50 @@ async function runScheduler(env) {
       continue;
     }
 
-    const content =
-      row.role_id
-        ? `${row.role_id
-            .split(",")
-            .map(
-              r => `<@&${r}>`
-            )
-            .join(" ")} ${row.message}`
-        : row.message;
+    // 보내기 전에 먼저 선점: DO 알람과 Cron이 동시에 실행돼도 한쪽만 통과
+    const next = calculateNext(row.next_run_at, row);
 
-    console.log(
-      "SCHEDULER SEND",
-      {
-        id: row.id,
-        channelId:
-          row.channel_id,
-        dueKey,
-        nowIso
-      }
+    const claim = await env.DB.prepare(`
+      UPDATE schedules
+      SET last_run_key = ?, next_run_at = ?
+      WHERE id = ?
+      AND enabled = 1
+      AND next_run_at = ?
+      AND last_run_key IS NOT ?
+    `)
+      .bind(dueKey, next, row.id, dueKey, dueKey)
+      .run();
+
+    if (claim.meta.changes !== 1) {
+      continue;
+    }
+
+    const content = row.role_id
+      ? `${row.role_id.split(",").map(r => `<@&${r}>`).join(" ")} ${row.message}`
+      : row.message;
+
+    const res = await discord(
+      `/channels/${row.channel_id}/messages`,
+      env,
+      { method: "POST", body: JSON.stringify({ content }) }
     );
 
-    const res =
-      await discord(
-        `/channels/${row.channel_id}/messages`,
-        env,
-        {
-          method: "POST",
-          body: JSON.stringify({
-            content
-          })
-        }
-      );
-
     if (!res.ok) {
-      console.log(
-        "SCHEDULER SEND FAILED",
-        {
-          id: row.id,
-          status:
-            res.status
-        }
-      );
+      console.log("SCHEDULER SEND FAILED", { id: row.id, status: res.status });
+
+      // 전송 실패 시 선점을 되돌려 다음 실행에서 재시도
+      await env.DB.prepare(`
+        UPDATE schedules
+        SET last_run_key = ?, next_run_at = ?
+        WHERE id = ? AND next_run_at = ?
+      `)
+        .bind(row.last_run_key, dueKey, row.id, next)
+        .run();
 
       continue;
     }
 
-    const next =
-      calculateNext(
-        row.next_run_at,
-        {
-          months:
-            row.months,
-          days:
-            row.days,
-          hours:
-            row.hours,
-          minutes:
-            row.minutes
-        }
-      );
-
-    const updateResult =
-      await env.DB.prepare(`
-        UPDATE schedules
-        SET
-          last_run_key = ?,
-          next_run_at = ?
-        WHERE id = ?
-        AND last_run_key IS NOT ?
-      `)
-        .bind(
-          dueKey,
-          next,
-          row.id,
-          dueKey
-        )
-        .run();
-
-    console.log(
-      "SCHEDULER SUCCESS",
-      {
-        id: row.id,
-        previousRun:
-          dueKey,
-        nextRun:
-          next,
-        updated:
-          updateResult.success
-      }
-    );
+    console.log("SCHEDULER SUCCESS", { id: row.id, previousRun: dueKey, nextRun: next });
   }
 }
 
