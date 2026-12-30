@@ -1,3 +1,5 @@
+import { 카테고리_채널_메시지_전송_제외 } from "./제외-설정/제외-목록.js";
+
 const DISCORD_API = "https://discord.com/api/v10";
 const DEFAULT_TZ = "Asia/Seoul";
 const FRONTEND_CALLBACK = "https://pubginfo.site/SCRIM/DISCORD/";
@@ -18,6 +20,14 @@ const OAUTH_CALLBACK_URL =
 const FIXED_GUILD_ID = "1413099667667026063";
 const BAIYA_ROLE_ID = "1541955349735538698";
 const BAIYA_ROLE_NAME = "白夜";
+
+function isHiddenCategory(guildId, parentId) {
+  return 카테고리_채널_메시지_전송_제외.some(
+    h => h.서버ID && h.카테고리ID &&
+      String(h.서버ID) === String(guildId) &&
+      String(h.카테고리ID) === String(parentId)
+  );
+}
 
 /* =========================================================
    JSON / 유틸
@@ -613,7 +623,7 @@ async function listChannels(guildId, env, session) {
 
   return json(
     channels
-      .filter(c => c.type === 0)
+      .filter(c => c.type === 0 && !isHiddenCategory(guildId, c.parent_id))
       .map(c => ({
         id: c.id,
         name: c.name
@@ -1683,6 +1693,9 @@ async function validateScheduleTargets(env, guildId, channelId, roleIds) {
   }
   if (!channelRes.ok) throw new HttpError(400, "채널을 찾을 수 없습니다.");
   const channel = await channelRes.json();
+  if (isHiddenCategory(guildId, channel.parent_id)) {
+    throw new HttpError(400, "선택할 수 없는 채널입니다.");
+  }
   if (String(channel.guild_id) !== String(guildId) || channel.type !== 0) {
     throw new HttpError(400, "선택한 채널이 해당 서버의 텍스트 채널이 아닙니다.");
   }
@@ -3231,4 +3244,3 @@ export default {
     );
   }
 };
-
