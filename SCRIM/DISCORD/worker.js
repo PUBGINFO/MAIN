@@ -30,7 +30,7 @@ function json(data, status = 200, origin = "*") {
       "content-type": "application/json; charset=utf-8",
       "access-control-allow-origin": origin,
       "access-control-allow-headers": "Content-Type, Authorization",
-      "access-control-allow-methods": "GET,POST,DELETE,OPTIONS"
+      "access-control-allow-methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS"
     }
   });
 }
@@ -497,75 +497,97 @@ async function oauthCallback(request, env) {
    Guild / Channels / Roles
 ========================================================= */
 
-async function listGuilds(session, env) {
-  if (!session.discordAccessToken) {
-    return json(
-      {
-        error:
-          "Discord access token missing, please log in again"
-      },
-      401
-    );
+
+class HttpError extends Error {
+  constructor(status, message, extra = {}) {
+    super(message);
+    this.status = status;
+    this.extra = extra;
   }
-
-  const res = await fetch(
-    `${DISCORD_API}/users/@me/guilds`,
-    {
-      headers: {
-        Authorization:
-          `Bearer ${session.discordAccessToken}`
-      }
-    }
-  );
-
-  if (res.status === 429) {
-    const rl =
-      await res.json()
-        .catch(() => ({}));
-
-    return json(
-      {
-        error: "Rate limited",
-        retry_after:
-          rl.retry_after
-      },
-      429
-    );
-  }
-
-  if (!res.ok) {
-    return json(
-      {
-        error:
-          "Could not read guilds"
-      },
-      502
-    );
-  }
-
-  const guilds =
-    await res.json();
-
-  const manageable =
-    guilds
-      .filter(
-        g =>
-          g.owner ||
-          hasManageGuildPermission(
-            g.permissions
-          )
-      )
-      .map(g => ({
-        id: g.id,
-        name: g.name,
-        icon: g.icon,
-        owner: !!g.owner
-      }));
-
-  return json(manageable);
 }
 
-async function listChannels(guildId, env) {
+function sleep(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+// Discord guild 목록은 최대 200개씩 페이지네이션하고, 429는 retry_after만큼 기다려 재시도한다.
+async function fetchAllGuilds(authorization) {
+  const guilds = [];
+  let after = null;
+
+  for (let page = 0; page < 50; page++) {
+    const params = new URLSearchParams({ limit: "200" });
+    if (after) params.set("after", after);
+
+    let res;
+    for (let attempt = 0; attempt <= 3; attempt++) {
+      res = await fetch(`${DISCORD_API}/users/@me/guilds?${params}`, {
+        headers: { Authorization: authorization }
+      });
+      if (res.status !== 429) break;
+      const data = await res.json().catch(() => ({}));
+      const retryAfter = Number(data.retry_after || 1);
+      if (attempt === 3 || retryAfter > 10) {
+        throw new HttpError(429, "Discord API Rate Limited", { retry_after: retryAfter });
+      }
+      await sleep(Math.ceil(retryAfter * 1000) + 100);
+    }
+
+    if (!res.ok) {
+      throw new HttpError(502, "Could not read guilds");
+    }
+
+    const batch = await res.json();
+    if (!Array.isArray(batch)) throw new HttpError(502, "Could not read guilds");
+    guilds.push(...batch);
+    if (batch.length < 200) break;
+    after = batch[batch.length - 1]?.id;
+    if (!after) break;
+  }
+  return guilds;
+}
+
+// 사용자가 owner/Administrator/Manage Guild 권한을 갖고, 봇도 들어가 있는 서버만 반환한다.
+async function getManageableBotGuilds(session, env) {
+  if (!session.discordAccessToken) {
+    throw new HttpError(401, "Discord access token missing, please log in again");
+  }
+  const [userGuilds, botGuilds] = await Promise.all([
+    fetchAllGuilds(`Bearer ${session.discordAccessToken}`),
+    fetchAllGuilds(`Bot ${env.DISCORD_BOT_TOKEN}`)
+  ]);
+  const botGuildIds = new Set(botGuilds.map(g => String(g.id)));
+  return userGuilds
+    .filter(g => botGuildIds.has(String(g.id)) && (g.owner || hasManageGuildPermission(g.permissions)))
+    .map(g => ({ id: String(g.id), name: g.name, icon: g.icon, owner: !!g.owner }));
+}
+
+async function requireGuildPermission(session, env, guildId) {
+  const guilds = await getManageableBotGuilds(session, env);
+  const guild = guilds.find(g => g.id === String(guildId));
+  if (!guild) {
+    throw new HttpError(403, "이 서버를 관리할 권한이 없거나 봇이 서버에 없습니다.");
+  }
+  return guild;
+}
+
+function httpErrorResponse(error) {
+  if (error instanceof HttpError) {
+    return json({ error: error.message, ...error.extra }, error.status);
+  }
+  throw error;
+}
+
+async function listGuilds(session, env) {
+  try {
+    return json(await getManageableBotGuilds(session, env));
+  } catch (error) {
+    return httpErrorResponse(error);
+  }
+}
+
+async function listChannels(guildId, env, session) {
+  try { await requireGuildPermission(session, env, guildId); } catch (error) { return httpErrorResponse(error); }
   const res =
     await discord(
       `/guilds/${guildId}/channels`,
@@ -605,7 +627,8 @@ async function listChannels(guildId, env) {
   );
 }
 
-async function listRoles(guildId, env) {
+async function listRoles(guildId, env, session) {
+  try { await requireGuildPermission(session, env, guildId); } catch (error) { return httpErrorResponse(error); }
   const res =
     await discord(
       `/guilds/${guildId}/roles`,
@@ -1628,9 +1651,56 @@ function validateSchedule(body) {
     );
   }
 
+  body.guildId = String(body.guildId);
+  body.channelId = String(body.channelId);
+  body.message = String(body.message);
+  if (!/^\d+$/.test(body.guildId) || !/^\d+$/.test(body.channelId)) {
+    throw new Error("Invalid guildId or channelId");
+  }
+  if (!body.message.trim() || body.message.length > 2000) {
+    throw new Error("Message must be 1-2000 characters");
+  }
   body.timezone =
     body.timezone ||
     DEFAULT_TZ;
+}
+
+function normalizeRoleIds(body) {
+  const raw = Array.isArray(body.roleIds)
+    ? body.roleIds
+    : (body.roleId ? String(body.roleId).split(",") : []);
+  const ids = [...new Set(raw.map(id => String(id).trim()).filter(Boolean))];
+  if (ids.some(id => !/^\d+$/.test(id))) throw new Error("Invalid roleId");
+  return ids;
+}
+
+// 채널/역할이 실제로 해당 서버 소속인지 확인해 다른 서버 ID를 끼워 넣지 못하게 한다.
+async function validateScheduleTargets(env, guildId, channelId, roleIds) {
+  const channelRes = await discord(`/channels/${channelId}`, env);
+  if (channelRes.status === 429) {
+    const data = await channelRes.json().catch(() => ({}));
+    throw new HttpError(429, "Discord API Rate Limited", { retry_after: data.retry_after || 5 });
+  }
+  if (!channelRes.ok) throw new HttpError(400, "채널을 찾을 수 없습니다.");
+  const channel = await channelRes.json();
+  if (String(channel.guild_id) !== String(guildId) || channel.type !== 0) {
+    throw new HttpError(400, "선택한 채널이 해당 서버의 텍스트 채널이 아닙니다.");
+  }
+  if (roleIds.length) {
+    const rolesRes = await discord(`/guilds/${guildId}/roles`, env);
+    if (rolesRes.status === 429) {
+      const data = await rolesRes.json().catch(() => ({}));
+      throw new HttpError(429, "Discord API Rate Limited", { retry_after: data.retry_after || 5 });
+    }
+    if (!rolesRes.ok) throw new HttpError(403, "서버 역할 목록을 확인할 수 없습니다.");
+    const roles = await rolesRes.json();
+    const valid = new Set(roles.filter(r => r.name !== "@everyone" && !r.managed).map(r => String(r.id)));
+    if (roleIds.some(id => !valid.has(id))) throw new HttpError(400, "선택한 역할이 해당 서버에 없습니다.");
+  }
+}
+
+async function getScheduleRow(env, id) {
+  return env.DB.prepare(`SELECT * FROM schedules WHERE id = ?`).bind(id).first();
 }
 
 function calculateNext(
@@ -1692,6 +1762,9 @@ async function createSchedule(
     await request.json();
 
   validateSchedule(body);
+  await requireGuildPermission(session, env, body.guildId);
+  const normalizedRoleIds = normalizeRoleIds(body);
+  await validateScheduleTargets(env, body.guildId, body.channelId, normalizedRoleIds);
 
   const start =
     new Date(
@@ -1708,15 +1781,7 @@ async function createSchedule(
     );
   }
 
-  const roleIds =
-    Array.isArray(
-      body.roleIds
-    )
-      ? body.roleIds
-          .filter(Boolean)
-          .join(",")
-      : body.roleId ||
-        null;
+  const roleIds = normalizedRoleIds.join(",");
 
   const id =
     randomId(16);
@@ -1777,35 +1842,77 @@ async function listSchedules(
   session,
   env
 ) {
-  const result =
-    await env.DB.prepare(`
+  const guilds = await getManageableBotGuilds(session, env);
+  if (!guilds.length) return json([]);
+  const placeholders = guilds.map(() => "?").join(",");
+  const result = await env.DB.prepare(`
       SELECT
-        id,
-        guild_id,
-        channel_id,
-        message,
-        role_id,
-        timezone,
-        start_at,
-        next_run_at,
-        months,
-        days,
-        hours,
-        minutes,
-        enabled,
-        last_run_key
+        id, user_id, guild_id, channel_id, message, role_id, timezone,
+        start_at, next_run_at, months, days, hours, minutes, enabled, last_run_key
       FROM schedules
-      WHERE user_id = ?
+      WHERE guild_id IN (${placeholders})
       ORDER BY next_run_at ASC
-    `)
-      .bind(
-        session.userId
-      )
-      .all();
+    `).bind(...guilds.map(g => g.id)).all();
+  const guildNames = new Map(guilds.map(g => [g.id, g.name]));
+  return json((result.results || []).map(row => ({
+    ...row,
+    guild_name: guildNames.get(String(row.guild_id)) || null
+  })));
+}
 
-  return json(
-    result.results || []
-  );
+async function updateSchedule(id, request, env, session) {
+  const existing = await getScheduleRow(env, id);
+  if (!existing) return json({ error: "Not found" }, 404);
+  await requireGuildPermission(session, env, existing.guild_id);
+
+  const input = await request.json().catch(() => null);
+  if (!input || typeof input !== "object") throw new Error("Invalid JSON body");
+
+  const body = {
+    guildId: input.guildId ?? existing.guild_id,
+    channelId: input.channelId ?? existing.channel_id,
+    message: input.message ?? existing.message,
+    roleIds: input.roleIds ?? (existing.role_id ? String(existing.role_id).split(",") : []),
+    startAt: input.startAt ?? existing.next_run_at,
+    timezone: input.timezone ?? existing.timezone ?? DEFAULT_TZ,
+    months: input.months ?? existing.months,
+    days: input.days ?? existing.days,
+    hours: input.hours ?? existing.hours,
+    minutes: input.minutes ?? existing.minutes
+  };
+  validateSchedule(body);
+  if (String(body.guildId) !== String(existing.guild_id)) {
+    await requireGuildPermission(session, env, body.guildId);
+  }
+  const roleIds = normalizeRoleIds(body);
+  await validateScheduleTargets(env, body.guildId, body.channelId, roleIds);
+
+  const start = new Date(body.startAt);
+  if (isNaN(start.getTime())) throw new Error("Invalid startAt");
+  const startIso = start.toISOString();
+  const timeChanged = startIso !== existing.next_run_at;
+
+  // 실행 중인 스케줄러가 먼저 선점했으면 덮어쓰지 않고 409로 알려 중복/누락을 막는다.
+  // 시간이 그대로면 last_run_key를 유지해 이미 보낸 회차를 다시 보내지 않는다.
+  const result = await env.DB.prepare(`
+    UPDATE schedules SET
+      guild_id = ?, channel_id = ?, message = ?, role_id = ?, timezone = ?,
+      start_at = ?, next_run_at = ?, months = ?, days = ?, hours = ?, minutes = ?,
+      last_run_key = ?
+    WHERE id = ? AND next_run_at = ? AND last_run_key IS ?
+  `).bind(
+    body.guildId, body.channelId, body.message, roleIds.join(",") || null, body.timezone,
+    timeChanged ? startIso : existing.start_at,
+    startIso, body.months, body.days, body.hours, body.minutes,
+    timeChanged ? null : existing.last_run_key,
+    id, existing.next_run_at, existing.last_run_key
+  ).run();
+
+  if (result.meta.changes !== 1) {
+    return json({ error: "예약이 방금 실행됐거나 다른 사람이 수정했습니다. 새로고침 후 다시 시도해주세요." }, 409);
+  }
+  await syncDOAlarm(env);
+  return json({ ok: true, id });
 }
 
 async function deleteSchedule(
@@ -1813,22 +1920,12 @@ async function deleteSchedule(
   session,
   env
 ) {
-  await env.DB.prepare(`
-    DELETE FROM schedules
-    WHERE id = ?
-    AND user_id = ?
-  `)
-    .bind(
-      id,
-      session.userId
-    )
-    .run();
-
+  const existing = await getScheduleRow(env, id);
+  if (!existing) return json({ error: "Not found" }, 404);
+  await requireGuildPermission(session, env, existing.guild_id);
+  await env.DB.prepare(`DELETE FROM schedules WHERE id = ?`).bind(id).run();
   await syncDOAlarm(env);
-
-  return json({
-    ok: true
-  });
+  return json({ ok: true });
 }
 
 async function toggleSchedule(
@@ -1836,53 +1933,18 @@ async function toggleSchedule(
   session,
   env
 ) {
-  const row =
-    await env.DB.prepare(`
-      SELECT enabled
-      FROM schedules
-      WHERE id = ?
-      AND user_id = ?
-    `)
-      .bind(
-        id,
-        session.userId
-      )
-      .first();
-
-  if (!row) {
-    return json(
-      {
-        error:
-          "Not found"
-      },
-      404
-    );
+  const existing = await getScheduleRow(env, id);
+  if (!existing) return json({ error: "Not found" }, 404);
+  await requireGuildPermission(session, env, existing.guild_id);
+  const next = Number(existing.enabled) ? 0 : 1;
+  const result = await env.DB.prepare(`
+    UPDATE schedules SET enabled = ? WHERE id = ? AND enabled = ?
+  `).bind(next, id, existing.enabled).run();
+  if (result.meta.changes !== 1) {
+    return json({ error: "다른 사람이 방금 상태를 바꿨습니다. 새로고침 후 다시 시도해주세요." }, 409);
   }
-
-  const next =
-    Number(row.enabled)
-      ? 0
-      : 1;
-
-  await env.DB.prepare(`
-    UPDATE schedules
-    SET enabled = ?
-    WHERE id = ?
-    AND user_id = ?
-  `)
-    .bind(
-      next,
-      id,
-      session.userId
-    )
-    .run();
-
   await syncDOAlarm(env);
-
-  return json({
-    ok: true,
-    enabled: !!next
-  });
+  return json({ ok: true, enabled: !!next });
 }
 
 /* =========================================================
@@ -2525,7 +2587,7 @@ export default {
             "access-control-allow-headers":
               "Content-Type, Authorization",
             "access-control-allow-methods":
-              "GET,POST,DELETE,OPTIONS"
+              "GET,POST,PUT,PATCH,DELETE,OPTIONS"
           }
         }
       );
@@ -2919,7 +2981,8 @@ export default {
       ) {
         return listChannels(
           guildMatch[1],
-          env
+          env,
+          session
         );
       }
 
@@ -2937,7 +3000,8 @@ export default {
       ) {
         return listRoles(
           rolesMatch[1],
-          env
+          env,
+          session
         );
       }
 
@@ -3047,6 +3111,18 @@ export default {
 
       if (
         scheduleMatch &&
+        (request.method === "PUT" || request.method === "PATCH")
+      ) {
+        return updateSchedule(
+          scheduleMatch[1],
+          request,
+          env,
+          session
+        );
+      }
+
+      if (
+        scheduleMatch &&
         request.method ===
           "DELETE"
       ) {
@@ -3083,6 +3159,13 @@ export default {
         origin
       );
     } catch (error) {
+      if (error instanceof HttpError) {
+        return json(
+          { error: error.message, ...error.extra },
+          error.status,
+          origin
+        );
+      }
       console.error(
         "WORKER ERROR",
         error
