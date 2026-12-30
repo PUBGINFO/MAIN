@@ -4,243 +4,244 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Scrim Scheduler</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
   :root{
-    --bg:#131417;
-    --bg-elevated:#1c1e23;
-    --bg-card:#1a1c21;
-    --border:#2a2d35;
-    --border-soft:#232529;
-    --text:#e8e9ed;
-    --text-dim:#8b8d98;
-    --text-faint:#5c5f6a;
-    --indigo:#6c5ce7;
-    --indigo-bright:#8b7ef5;
-    --indigo-dim:#453a8f;
-    --amber:#f5a623;
-    --amber-dim:#8a6420;
-    --red:#e5484d;
-    --red-dim:#4d2426;
-    --green:#3dd68c;
-    --radius:14px;
+    --bg:#ffffff; --bg-item:#ffffff; --bg-item-hover:#f7f7f7;
+    --line:#cccccc; --text:#111111; --text-sub:#888888; --text-muted:#bbbbbb;
+    --primary:#111111; --primary-fg:#ffffff;
+    --tag-event-bg:#fff4e0; --tag-event-text:#b36000;
+    --tag-notice-bg:#ffeaea; --tag-notice-text:#c02020;
+    --tag-update-bg:#e8f1ff; --tag-update-text:#1a5abf;
+    --tag-info-bg:#f2f2f2; --tag-info-text:#666666;
   }
-  *{box-sizing:border-box;}
-  body{
-    margin:0;
-    background:
-      radial-gradient(ellipse 900px 500px at 15% -10%, rgba(108,92,231,0.16), transparent 60%),
-      radial-gradient(ellipse 700px 400px at 100% 0%, rgba(245,166,35,0.08), transparent 55%),
-      var(--bg);
-    color:var(--text);
-    font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;
-    min-height:100vh;
-    -webkit-font-smoothing:antialiased;
-    position:relative;
-    padding-bottom:40px;
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#111111; --bg-item:#111111; --bg-item-hover:#1c1c1c;
+      --line:#3d3d3d; --text:#f0f0f0; --text-sub:#777777; --text-muted:#444444;
+      --primary:#f0f0f0; --primary-fg:#111111;
+      --tag-event-bg:#2a1a00; --tag-event-text:#e09030;
+      --tag-notice-bg:#2a0a0a; --tag-notice-text:#e05050;
+      --tag-update-bg:#001228; --tag-update-text:#5090e0;
+      --tag-info-bg:#1e1e1e; --tag-info-text:#777777;
+    }
   }
-  .display{font-family:'Space Grotesk',sans-serif;}
-  .mono{font-family:'JetBrains Mono',monospace;}
-
-  .wrap{max-width:760px;margin:0 auto;padding:48px 20px 60px;}
+  [data-theme="dark"]{
+    --bg:#111111; --bg-item:#111111; --bg-item-hover:#1c1c1c;
+    --line:#3d3d3d; --text:#f0f0f0; --text-sub:#777777; --text-muted:#444444;
+    --primary:#f0f0f0; --primary-fg:#111111;
+    --tag-event-bg:#2a1a00; --tag-event-text:#e09030;
+    --tag-notice-bg:#2a0a0a; --tag-notice-text:#e05050;
+    --tag-update-bg:#001228; --tag-update-text:#5090e0;
+    --tag-info-bg:#1e1e1e; --tag-info-text:#777777;
+  }
+  [data-theme="light"]{
+    --bg:#ffffff; --bg-item:#ffffff; --bg-item-hover:#f7f7f7;
+    --line:#222222; --text:#111111; --text-sub:#888888; --text-muted:#bbbbbb;
+    --primary:#111111; --primary-fg:#ffffff;
+    --tag-event-bg:#fff4e0; --tag-event-text:#b36000;
+    --tag-notice-bg:#ffeaea; --tag-notice-text:#c02020;
+    --tag-update-bg:#e8f1ff; --tag-update-text:#1a5abf;
+    --tag-info-bg:#f2f2f2; --tag-info-text:#666666;
+  }
+  *,*::before,*::after{margin:0;padding:0;box-sizing:border-box;}
+  html{font-family:'Pretendard Variable',Pretendard,-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo',sans-serif;font-size:16px;-webkit-font-smoothing:antialiased;}
+  body{background:var(--bg);color:var(--text);min-height:100vh;overflow-x:clip;transition:background .2s,color .2s;}
+  a{text-decoration:none;color:inherit;}
+  ul{list-style:none;}
+  button,input,select,textarea{font-family:inherit;}
 
   /* Header */
-  header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:40px;}
-  .brand{display:flex;align-items:center;gap:12px;}
-  .brand-mark{
-    width:40px;height:40px;border-radius:11px;
-    background:linear-gradient(135deg, var(--indigo), #4a3fb8);
-    display:flex;align-items:center;justify-content:center;
-    box-shadow:0 4px 20px rgba(108,92,231,0.35);
-    flex-shrink:0;
-  }
-  .brand-mark svg{width:20px;height:20px;}
-  
-  .title-row{display:flex;align-items:center;gap:10px;}
-  h1{font-size:22px;font-weight:700;margin:0;letter-spacing:-0.02em;}
-  
-  .version-badge{
-    font-family:'JetBrains Mono',monospace;
-    font-size:11px;font-weight:600;
-    background:rgba(108,92,231,0.15);color:var(--indigo-bright);
-    padding:2px 8px;border-radius:999px;border:1px solid rgba(108,92,231,0.3);
-  }
+  .header{position:sticky;top:0;z-index:100;background:var(--bg);border-bottom:1px solid var(--line);transition:background .2s,border-color .2s;}
+  .header-wrap{max-width:640px;margin:0 auto;padding:0 20px;height:52px;display:flex;align-items:center;justify-content:space-between;gap:12px;}
+  .brand{display:flex;align-items:center;gap:8px;min-width:0;}
+  .logo{font-size:17px;font-weight:700;letter-spacing:-.3px;color:var(--text);white-space:nowrap;}
+  .version-badge{font-size:10px;font-weight:400;color:var(--text-muted);letter-spacing:.2px;}
+  .header-right{display:flex;align-items:center;gap:8px;min-width:0;}
+  #user-status{font-size:12px;color:var(--text-sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px;}
+  #user-status .dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--text-muted);margin-right:5px;vertical-align:1px;}
+  #user-status.online .dot{background:#2b9960;}
+  .toggle{width:32px;height:32px;flex-shrink:0;display:flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:50%;background:transparent;color:var(--text-sub);cursor:pointer;font-size:14px;transition:background .15s,color .15s;}
+  .toggle:hover{background:var(--bg-item-hover);color:var(--text);}
 
-  #user-status{font-size:13px;color:var(--text-dim);margin:4px 0 0;}
-  #user-status .dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--text-faint);margin-right:6px;}
-  #user-status.online .dot{background:var(--green);box-shadow:0 0 6px var(--green);}
+  .btn{border:1px solid var(--primary);border-radius:8px;font-weight:600;font-size:13px;padding:8px 14px;cursor:pointer;background:var(--primary);color:var(--primary-fg);transition:opacity .15s,background .15s;white-space:nowrap;}
+  .btn:hover{opacity:.85;}
+  .btn-danger{background:transparent;border-color:var(--line);color:var(--tag-notice-text);}
+  .btn-danger:hover{background:var(--tag-notice-bg);opacity:1;}
+  .btn-ghost{background:transparent;border-color:var(--line);color:var(--text-sub);}
+  .btn-ghost:hover{background:var(--bg-item-hover);color:var(--text);opacity:1;}
 
-  .btn{
-    border:none;border-radius:10px;font-weight:600;font-size:13.5px;
-    padding:10px 18px;cursor:pointer;transition:all .15s ease;
-    font-family:inherit;
-  }
-  .btn-primary{background:var(--indigo);color:#fff;}
-  .btn-primary:hover{background:var(--indigo-bright);transform:translateY(-1px);}
-  .btn-danger{background:var(--red-dim);color:#ff9b9e;}
-  .btn-danger:hover{background:#5c2c2f;}
-  .btn:active{transform:translateY(0);}
+  /* Main / sections */
+  .main{max-width:640px;margin:0 auto;padding:0 0 60px;}
+  .section{padding:32px 0 0;}
+  .section-head{display:flex;align-items:baseline;gap:8px;padding:0 20px;margin-bottom:8px;}
+  .section-eyebrow{font-size:10px;font-weight:600;padding:3px 7px;border-radius:4px;letter-spacing:.2px;background:var(--tag-update-bg);color:var(--tag-update-text);}
+  .section-eyebrow.list-tag{background:var(--tag-event-bg);color:var(--tag-event-text);}
+  .section-title{font-size:15px;font-weight:600;letter-spacing:-.2px;}
+  .section-body{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:20px;}
 
-  /* Card */
-  .card{
-    background:var(--bg-card);
-    border:1px solid var(--border-soft);
-    border-radius:var(--radius);
-    padding:26px;
-    margin-bottom:24px;
-  }
-  .card-head{display:flex;align-items:center;gap:10px;margin-bottom:22px;}
-  .card-eyebrow{
-    font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;
-    color:var(--amber);
-  }
-  .card h2{font-size:17px;margin:0;font-weight:600;letter-spacing:-0.01em;}
-
-  label{display:block;font-size:12.5px;font-weight:600;color:var(--text-dim);margin-bottom:7px;letter-spacing:.01em;}
+  label{display:block;font-size:12px;font-weight:600;color:var(--text-sub);margin-bottom:7px;}
   .field{margin-bottom:18px;}
-  .field-row{display:grid;grid-template-columns:1fr;gap:12px;}
-
-  select, input[type=text], input[type=datetime-local], textarea{
-    width:100%;background:var(--bg-elevated);
-    border:1px solid var(--border);border-radius:9px;
-    padding:11px 13px;color:var(--text);font-size:14px;
-    font-family:inherit;outline:none;transition:border-color .15s;
-  }
-  select:focus, input:focus, textarea:focus{border-color:var(--indigo);}
-  textarea{resize:vertical;line-height:1.5;}
-  input[type=number]{
-    width:100%;background:var(--bg-elevated);border:1px solid var(--border);
-    border-radius:9px;padding:11px 8px;color:var(--text);font-size:14px;
-    text-align:center;font-family:'JetBrains Mono',monospace;outline:none;
-  }
-  input[type=number]:focus{border-color:var(--indigo);}
-
-  .char-count{font-size:11px;color:var(--text-faint);font-family:'JetBrains Mono',monospace;}
+  .field:last-child{margin-bottom:0;}
+  .field-row{display:grid;grid-template-columns:minmax(0,1fr);gap:0;}
   .field-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;}
   .field-head label{margin:0;}
+  .char-count{font-size:11px;color:var(--text-muted);font-variant-numeric:tabular-nums;}
 
-  /* Role chips */
-  #role-chip-list{display:flex;flex-wrap:wrap;gap:8px;}
-  .role-chip{
-    display:inline-flex;align-items:center;gap:6px;
-    background:var(--bg-elevated);border:1px solid var(--border);
-    border-radius:999px;padding:7px 14px 7px 10px;
-    font-size:13px;font-weight:500;cursor:pointer;
-    transition:all .15s ease;user-select:none;
-  }
-  .role-chip .swatch{width:8px;height:8px;border-radius:50%;background:var(--text-faint);flex-shrink:0;}
-  .role-chip:hover{border-color:var(--text-faint);}
-  .role-chip.selected{background:rgba(108,92,231,0.18);border-color:var(--indigo);color:#cfc9fb;}
-  .role-chip-empty{font-size:13px;color:var(--text-faint);}
+  select,input[type=text],input[type=datetime-local],textarea{width:100%;min-width:0;max-width:100%;background:var(--bg-item);border:1px solid var(--line);border-radius:8px;padding:11px 12px;color:var(--text);font-size:14px;outline:none;transition:border-color .15s;}
+  select:focus,input:focus,textarea:focus{border-color:var(--text);}
+  input[type=datetime-local]{-webkit-appearance:none;appearance:none;display:block;}
+  input[type=datetime-local]::-webkit-date-and-time-value{text-align:left;}
+  textarea{resize:vertical;line-height:1.5;}
+  input[type=number]{width:100%;min-width:0;max-width:100%;background:var(--bg-item);border:1px solid var(--line);border-radius:8px;padding:11px 8px;color:var(--text);font-size:14px;text-align:center;outline:none;font-variant-numeric:tabular-nums;}
+  input[type=number]:focus{border-color:var(--text);}
 
-  /* Repeat interval */
-  .repeat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;}
+  #role-chip-list{display:flex;flex-wrap:wrap;gap:6px;}
+  .role-chip{display:inline-flex;align-items:center;gap:6px;max-width:100%;overflow-wrap:anywhere;text-align:left;background:var(--bg-item);border:1px solid var(--line);border-radius:999px;padding:6px 12px 6px 9px;font-size:13px;font-weight:500;color:var(--text);cursor:pointer;transition:background .12s,border-color .12s;user-select:none;}
+  .role-chip .swatch{width:8px;height:8px;border-radius:50%;background:var(--text-muted);flex-shrink:0;}
+  .role-chip:hover{background:var(--bg-item-hover);}
+  .role-chip.selected{background:var(--primary);border-color:var(--primary);color:var(--primary-fg);}
+  .role-chip-empty{font-size:13px;color:var(--text-muted);}
+
+  .repeat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;}
   .repeat-unit{text-align:center;}
-  .repeat-unit .unit-label{font-size:10.5px;color:var(--text-faint);margin-top:5px;letter-spacing:.05em;text-transform:uppercase;}
+  .repeat-unit .unit-label{font-size:10px;color:var(--text-muted);margin-top:5px;letter-spacing:.5px;text-transform:uppercase;}
 
-  #create-btn{width:100%;padding:13px;font-size:14.5px;margin-top:6px;}
-  #status-msg{text-align:center;font-size:12.5px;color:var(--text-dim);margin-top:10px;min-height:16px;}
+  #create-btn{width:100%;padding:13px;font-size:14px;border-radius:8px;}
+  #cancel-edit-btn{width:100%;padding:12px;margin-top:8px;}
+  #status-msg{text-align:center;font-size:12px;color:var(--text-sub);margin-top:10px;min-height:16px;}
 
-  /* Timeline */
-  .timeline{position:relative;padding-left:28px;}
-  .timeline::before{
-    content:'';position:absolute;left:7px;top:6px;bottom:6px;width:2px;
-    background:linear-gradient(180deg, var(--indigo) 0%, var(--border) 100%);
-  }
-  .tl-item{position:relative;padding-bottom:22px;}
-  .tl-item:last-child{padding-bottom:0;}
-  .tl-node{
-    position:absolute;left:-28px;top:4px;width:16px;height:16px;border-radius:50%;
-    background:var(--bg-card);border:2px solid var(--indigo);
-  }
-  .tl-item.paused .tl-node{border-color:var(--text-faint);}
-  .tl-node::after{
-    content:'';position:absolute;inset:3px;border-radius:50%;background:var(--indigo);
-  }
-  .tl-item.paused .tl-node::after{background:var(--text-faint);}
+  /* Schedule list rows */
+  .list{border-top:1px solid var(--line);border-bottom:1px solid var(--line);}
+  .list li + li{border-top:1px solid var(--line);}
+  .list-item{padding:15px 20px;background:var(--bg-item);transition:background .12s;}
+  .list-item:hover{background:var(--bg-item-hover);}
+  .list-item.paused .list-message{color:var(--text-sub);}
+  .list-top{display:flex;align-items:flex-start;gap:10px;}
+  .list-message{flex:1;min-width:0;font-size:15px;font-weight:500;line-height:1.4;word-break:break-word;}
+  .badge{flex-shrink:0;font-size:10px;font-weight:600;padding:3px 7px;border-radius:4px;letter-spacing:.2px;margin-top:2px;}
+  .badge.on{background:var(--tag-update-bg);color:var(--tag-update-text);}
+  .badge.off{background:var(--tag-info-bg);color:var(--tag-info-text);}
+  .list-meta{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px;color:var(--text-sub);margin-top:6px;line-height:1.4;}
+  .list-meta span{min-width:0;overflow-wrap:anywhere;}
+  .list-meta .list-time{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums;}
+  .list-meta .sep{color:var(--text-muted);}
+  .list-actions{display:flex;gap:6px;margin-top:12px;}
+  .list-actions button{flex:1;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12px;font-weight:600;cursor:pointer;background:transparent;color:var(--text-sub);transition:background .12s,color .12s;}
+  .list-actions button:hover{background:var(--bg-item-hover);color:var(--text);}
+  .list-actions .act-delete{color:var(--tag-notice-text);}
+  .list-actions .act-delete:hover{background:var(--tag-notice-bg);color:var(--tag-notice-text);}
+  .empty-state{text-align:center;padding:36px 20px;color:var(--text-muted);font-size:13px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);}
 
-  .tl-card{
-    background:var(--bg-elevated);border:1px solid var(--border-soft);
-    border-radius:11px;padding:16px 18px;
-  }
-  .tl-message{font-size:14.5px;font-weight:500;line-height:1.5;margin-bottom:10px;word-break:break-word;}
-  .tl-meta{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--text-dim);margin-bottom:12px;}
-  .tl-meta .tl-time{color:var(--amber);font-family:'JetBrains Mono',monospace;font-weight:500;}
-  .tl-meta .sep{color:var(--text-faint);}
-  .badge{
-    display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;
-    padding:3px 9px;border-radius:999px;letter-spacing:.02em;
-  }
-  .badge.on{background:rgba(61,214,140,0.14);color:var(--green);}
-  .badge.off{background:rgba(139,141,152,0.14);color:var(--text-dim);}
-  .badge .dot{width:5px;height:5px;border-radius:50%;background:currentColor;}
-
-  .tl-actions{display:flex;gap:8px;}
-  .tl-actions button{
-    flex:1;border:none;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:600;
-    cursor:pointer;font-family:inherit;transition:all .15s;
-  }
-  .act-toggle{background:rgba(108,92,231,0.14);color:var(--indigo-bright);}
-  .act-toggle:hover{background:rgba(108,92,231,0.24);}
-  .act-delete{background:rgba(229,72,77,0.1);color:#ff9b9e;}
-  .act-delete:hover{background:rgba(229,72,77,0.18);}
-
-  .empty-state{
-    text-align:center;padding:36px 20px;color:var(--text-faint);font-size:13.5px;
-  }
-
-  /* Footer Version Display */
-  footer.page-footer{
-    text-align:center;font-size:11.5px;color:var(--text-faint);
-    font-family:'JetBrains Mono',monospace;margin-top:40px;
-  }
+  .footer{max-width:640px;margin:0 auto;padding:32px 20px 48px;border-top:1px solid var(--line);}
+  .footer-copy{font-size:11px;color:var(--text-muted);}
 
   /* Modal */
-  #custom-modal{
-    display:none;position:fixed;inset:0;background:rgba(10,10,12,0.7);
-    backdrop-filter:blur(3px);
-    align-items:center;justify-content:center;z-index:50;padding:20px;
-  }
+  #custom-modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);align-items:center;justify-content:center;z-index:200;padding:20px;}
   #custom-modal.show{display:flex;}
-  .modal-box{
-    background:var(--bg-card);border:1px solid var(--border);
-    border-radius:16px;padding:24px;max-width:360px;width:100%;
-    box-shadow:0 20px 60px rgba(0,0,0,0.5);
-  }
+  .modal-box{background:var(--bg-item);border:1px solid var(--line);border-radius:12px;padding:24px;max-width:360px;width:100%;}
   .modal-box h3{margin:0 0 8px;font-size:16px;font-weight:700;}
-  .modal-box p{margin:0 0 20px;font-size:13.5px;color:var(--text-dim);line-height:1.5;}
+  .modal-box p{margin:0 0 20px;font-size:13px;color:var(--text-sub);line-height:1.5;overflow-wrap:anywhere;}
   .modal-actions{display:flex;justify-content:flex-end;gap:8px;}
-  .modal-actions button{padding:9px 16px;font-size:13px;}
-  .btn-ghost{background:var(--bg-elevated);color:var(--text-dim);}
-  .btn-ghost:hover{background:var(--border);}
 
-  ::selection{background:var(--indigo-dim);}
+  .fade-up{opacity:0;transform:translateY(12px);animation:fadeUp .4s ease forwards;animation-delay:calc(var(--d) * .07s + .05s);}
+  @keyframes fadeUp{to{opacity:1;transform:translateY(0);}}
 
-  @media(min-width:520px){
-    .field-row{grid-template-columns:1fr 1fr;}
+  @media(min-width:641px){.field-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}}
+  @media(min-width:641px){
+    .header-wrap,.main,.footer{max-width:720px;}
+    .section-head{padding-left:24px;padding-right:24px;}
+    .section-body{border:1px solid var(--line);border-radius:12px;margin:0 24px;padding:24px;}
+    .list{border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:0 24px;}
+    .list-item{padding:16px 24px;}
+    .empty-state{border:1px solid var(--line);border-radius:12px;margin:0 24px;}
+    .footer{padding-left:24px;padding-right:24px;}
+  }
+
+  /* Phone (<=640px): single column, slim one-row header, large touch targets */
+  @media(max-width:640px){
+    .header-wrap{height:48px;flex-wrap:nowrap;padding:0 14px;gap:8px;}
+    .logo{font-size:15px;}
+    .version-badge{font-size:10px;white-space:nowrap;}
+    .brand{flex-shrink:0;}
+    .header-right{flex-shrink:0;flex-wrap:nowrap;justify-content:flex-end;margin-left:auto;gap:6px;}
+    #user-status{display:none;}
+    .toggle{width:30px;height:30px;font-size:13px;}
+    .btn{padding:7px 11px;font-size:12px;}
+    .section{padding-top:30px;}
+    .section-head{margin-bottom:18px;}
+    .section-title{font-size:17px;}
+    .section-body{padding:16px;}
+    .list-item{padding:14px 16px;}
+    .section-head{padding:0 16px;}
+    .footer{padding-left:16px;padding-right:16px;}
+    .role-chip{padding:9px 14px 9px 11px;}
+    #create-btn{padding:15px;}
+    #cancel-edit-btn{padding:14px;}
+    .list-actions{flex-wrap:wrap;}
+    .list-actions button{flex:1 1 84px;padding:11px 10px;}
+    .modal-actions{flex-wrap:wrap;}
+    .modal-actions .btn{flex:1 1 120px;padding:12px 14px;}
+    /* 16px inputs stop iOS Safari from auto-zooming on focus */
+    select,input[type=text],input[type=datetime-local],input[type=number],textarea{font-size:16px;}
+  }
+
+  @media(max-width:360px){.version-badge{display:none;}}
+
+  /* Tablet (641-1023px): wider single column, more breathing room */
+  @media(min-width:641px) and (max-width:1023px){
+    .header-wrap{height:56px;padding:0 24px;}
+    #user-status{max-width:220px;}
+    .section{padding-top:36px;}
+    .section-body{padding:28px;}
+    .list-item{padding:18px 28px;}
+  }
+
+  /* Desktop (>=1024px): form left, schedule list right */
+  @media(min-width:1024px){
+    .header-wrap,.footer{max-width:1180px;padding-left:32px;padding-right:32px;}
+    .logo{font-size:18px;}
+    #user-status{max-width:260px;}
+    .main{max-width:1180px;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);
+      column-gap:32px;align-items:start;padding:0 32px 60px;}
+    .main > .section{min-width:0;padding-top:40px;}
+    .section-head{padding:0 4px;}
+    .section-body{margin:0;padding:24px;}
+    .list{margin:0;}
+    .empty-state{margin:0;}
+    .list-item{padding:16px 20px;}
+  }
+
+  /* Bottom tab bar + pill create button (phone) */
+  .bottom-tabs{display:none;}
+  @media(max-width:640px){
+    .main{padding-bottom:104px;}
+    #create-btn{border-radius:999px;padding:16px;}
+    #cancel-edit-btn{border-radius:999px;}
+    .bottom-tabs{position:fixed;left:0;right:0;bottom:0;z-index:150;display:grid;grid-template-columns:1fr 1fr;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);}
+    .bottom-tabs button{appearance:none;-webkit-appearance:none;border:none;background:transparent;padding:17px 8px;font-size:15px;font-weight:500;color:var(--text-sub);cursor:pointer;font-family:inherit;}
+    .bottom-tabs button.active{color:var(--text);font-weight:800;}
+    body[data-tab="list"] #form-section{display:none;}
+    body[data-tab="new"] #list-section{display:none;}
   }
 </style>
 </head>
-<body>
-<div class="wrap">
-
-  <header>
+<body data-tab="new">
+<header class="header">
+  <div class="header-wrap">
     <div class="brand">
-      <div class="brand-mark">
-        <svg viewBox="0 0 24 24" fill="none"><path d="M12 6v6l4 2" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="9" stroke="#fff" stroke-width="2"/></svg>
-      </div>
-      <div>
-        <div class="title-row">
-          <h1 class="display">Scrim Scheduler</h1>
-          <span class="version-badge">v1.2</span>
-        </div>
-        <p id="user-status"><span class="dot"></span>로그인 상태 확인 중...</p>
-      </div>
+      <span class="logo">Scrim Scheduler</span>
+      <span class="version-badge">1.2.0</span>
     </div>
-    <button id="login-btn" class="btn btn-primary">Discord 로그인</button>
-  </header>
+    <div class="header-right">
+      <p id="user-status"><span class="dot"></span>Discord 로그인 확인 중...</p>
+      <button id="theme-toggle" class="toggle" type="button" aria-label="테마 전환" title="테마 전환">◐</button>
+      <button id="login-btn" class="btn btn-primary">Discord 로그인</button>
+    </div>
+  </div>
+</header>
 
+<main class="main">
   <div id="custom-modal">
     <div class="modal-box">
       <h3 id="modal-title">알림</h3>
@@ -252,17 +253,16 @@
     </div>
   </div>
 
-  <!-- Create -->
-  <section class="card">
-    <div class="card-head">
-      <span class="card-eyebrow">New</span>
-      <h2 class="display">예약 만들기</h2>
+  <!-- Create / Edit -->
+  <section class="section fade-up" style="--d:0" id="form-section">
+    <div class="section-head">
+      <h2 class="section-title" id="form-title">예약 만들기</h2>
     </div>
-
+    <div class="section-body">
     <div class="field-row">
       <div class="field">
         <label>관리 서버</label>
-        <select id="guild-select"><option value="">로그인 후 서버 목록이 표시됩니다</option></select>
+        <select id="guild-select"><option value="">Discord 로그인 후 서버 목록이 표시됩니다</option></select>
       </div>
       <div class="field">
         <label>전송 채널</label>
@@ -284,7 +284,7 @@
     </div>
 
     <div class="field">
-      <label>시작 날짜 및 시간 (KST 기준)</label>
+      <label id="start-at-label">시작 날짜 및 시간 (KST 기준)</label>
       <input id="start-at-input" type="datetime-local">
     </div>
 
@@ -299,28 +299,34 @@
     </div>
 
     <button id="create-btn" class="btn btn-primary">예약 생성하기</button>
+    <button id="cancel-edit-btn" class="btn btn-ghost" style="display:none;">수정 취소</button>
     <p id="status-msg"></p>
+  </div>
   </section>
 
   <!-- List -->
-  <section class="card">
-    <div class="card-head">
-      <span class="card-eyebrow">Timeline</span>
-      <h2 class="display">예약 목록</h2>
+  <section class="section fade-up" style="--d:1" id="list-section">
+    <div class="section-head">
+      <h2 class="section-title">예약 목록</h2>
     </div>
-    <div id="schedules-list"><p class="empty-state">로그인 후 예약을 확인하세요.</p></div>
+    <div id="schedules-list"><p class="empty-state">Discord 로그인 후 예약을 확인하세요.</p></div>
   </section>
+</main>
+<nav class="bottom-tabs" aria-label="화면 전환">
+  <button type="button" id="tab-list">예약 목록</button>
+  <button type="button" id="tab-new" class="active">새 예약</button>
+</nav>
 
-  <footer class="page-footer">
-    Scrim Scheduler Dashboard v1.1.1 (Stable Session)
-  </footer>
 
-</div>
 
 <script>
   const API_BASE = "https://discord-bot.pubgmk14-kr.workers.dev";
   let selectedRoleIds = new Set();
   let currentRoles = [];
+  let currentGuilds = [];
+  let currentSchedules = [];
+  let editingScheduleId = null;
+  const roleCache = new Map();
 
   // 안정적인 세션 토큰 관리 (새로고침 시 풀림 현상 원천 차단)
   function initToken() {
@@ -365,7 +371,7 @@
 
   async function init() {
     if (!token) {
-      document.getElementById('user-status').textContent = "로그인하지 않았습니다.";
+      document.getElementById('user-status').textContent = "Discord 로그인 안 됨";
       return;
     }
     try {
@@ -383,16 +389,18 @@
         location.href = location.pathname; 
       };
 
-      const guilds = await api("/api/guilds");
+      currentGuilds = await api("/api/guilds");
       const guildSelect = document.getElementById('guild-select');
-      guildSelect.innerHTML = guilds.map(g => `<option value="${g.id}">${escapeHtml(g.name)}</option>`).join("");
+      guildSelect.innerHTML = currentGuilds.length
+        ? currentGuilds.map(g => `<option value="${g.id}">${escapeHtml(g.name)}</option>`).join("")
+        : '<option value="">봇이 있고 관리 권한이 있는 서버가 없습니다</option>';
 
       await loadChannels();
       await loadRoles();
       await loadSchedules();
     } catch (e) {
       // 서버에서 유효하지 않은 세션이라고 판단했을 때만 안전하게 로그아웃 처리
-      document.getElementById('user-status').textContent = "세션이 만료되었습니다.";
+      document.getElementById('user-status').textContent = "Discord 세션이 만료되었습니다.";
       localStorage.removeItem("session");
       token = null;
     }
@@ -403,20 +411,23 @@
     location.href = `${API_BASE}/api/login`;
   };
 
-  document.getElementById('guild-select').onchange = () => { loadChannels(); loadRoles(); };
+  document.getElementById('guild-select').onchange = async () => { await loadChannels(); await loadRoles(); };
 
-  async function loadChannels() {
+  async function loadChannels(selectedChannelId = "") {
     const guildId = document.getElementById('guild-select').value;
     if (!guildId) return;
     try {
       const channels = await api(`/api/guilds/${guildId}/channels`);
-      document.getElementById('channel-select').innerHTML = channels.map(c => `<option value="${c.id}"># ${escapeHtml(c.name)}</option>`).join("");
+      document.getElementById('channel-select').innerHTML = channels.length
+        ? channels.map(c => `<option value="${c.id}"># ${escapeHtml(c.name)}</option>`).join("")
+        : '<option value="">사용 가능한 텍스트 채널이 없습니다</option>';
+      if (selectedChannelId) document.getElementById('channel-select').value = selectedChannelId;
     } catch (e) {
       document.getElementById('channel-select').innerHTML = `<option value="">채널 로드 실패 (봇 권한 확인)</option>`;
     }
   }
 
-  async function loadRoles() {
+  async function loadRoles(preselectedRoleIds = []) {
     const guildId = document.getElementById('guild-select').value;
     const list = document.getElementById('role-chip-list');
     selectedRoleIds = new Set();
@@ -424,12 +435,14 @@
 
     try {
       currentRoles = await api(`/api/guilds/${guildId}/roles`);
+      roleCache.set(String(guildId), currentRoles);
+      selectedRoleIds = new Set(preselectedRoleIds.map(String));
       if (!currentRoles.length) {
         list.innerHTML = '<span class="role-chip-empty">멘션 가능한 역할이 없습니다</span>';
         return;
       }
       list.innerHTML = currentRoles.map(r => `
-        <button type="button" class="role-chip" data-role-id="${r.id}">
+        <button type="button" class="role-chip ${selectedRoleIds.has(String(r.id)) ? 'selected' : ''}" data-role-id="${r.id}">
           <span class="swatch" style="${r.color ? `background:${r.color}` : ''}"></span>
           ${escapeHtml(r.name)}
         </button>
@@ -452,7 +465,7 @@
   };
 
   document.getElementById('create-btn').onclick = async () => {
-    if (!token) { showModal('로그인 필요', '예약을 생성하려면 먼저 로그인이 필요합니다.'); return; }
+    if (!token) { showModal('Discord 로그인 필요', '예약을 생성하려면 먼저 Discord 로그인이 필요합니다.'); return; }
     const statusMsg = document.getElementById('status-msg');
     try {
       statusMsg.textContent = "저장 중...";
@@ -462,8 +475,9 @@
       
       const kstDate = new Date(rawDate + "+09:00");
 
-      await api("/api/schedules", {
-        method: "POST",
+      const endpoint = editingScheduleId ? `/api/schedules/${editingScheduleId}` : "/api/schedules";
+      await api(endpoint, {
+        method: editingScheduleId ? "PUT" : "POST",
         body: JSON.stringify({
           guildId: document.getElementById('guild-select').value,
           channelId: document.getElementById('channel-select').value,
@@ -472,27 +486,79 @@
           startAt: kstDate.toISOString(),
           timezone: "Asia/Seoul",
           months: Number(document.getElementById('months-input').value || 0),
-          days: Number(document.getElementById('days-input').value || 1),
+          days: Number(document.getElementById('days-input').value || 0),
           hours: Number(document.getElementById('hours-input').value || 0),
           minutes: Number(document.getElementById('minutes-input').value || 0)
         })
       });
-      statusMsg.textContent = "예약이 생성되었습니다.";
-      document.getElementById('message-input').value = "";
-      document.getElementById('char-count').textContent = "0 / 2000";
-      document.querySelectorAll('.role-chip.selected').forEach(c => c.classList.remove('selected'));
-      selectedRoleIds = new Set();
+      statusMsg.textContent = editingScheduleId ? "예약이 수정되었습니다." : "예약이 생성되었습니다.";
+      resetForm(false);
       await loadSchedules();
+      if (window.innerWidth <= 640) setTab('list');
     } catch (e) {
       statusMsg.textContent = e.message;
     }
   };
 
-  function roleNamesFor(idString) {
+
+  function resetForm(clearStatus = true) {
+    editingScheduleId = null;
+    document.getElementById('form-title').textContent = '예약 만들기';
+    document.getElementById('start-at-label').textContent = '시작 날짜 및 시간 (KST 기준)';
+    document.getElementById('create-btn').textContent = '예약 생성하기';
+    document.getElementById('cancel-edit-btn').style.display = 'none';
+    document.getElementById('message-input').value = '';
+    document.getElementById('char-count').textContent = '0 / 2000';
+    document.getElementById('start-at-input').value = '';
+    document.getElementById('months-input').value = 0;
+    document.getElementById('days-input').value = 1;
+    document.getElementById('hours-input').value = 0;
+    document.getElementById('minutes-input').value = 0;
+    document.querySelectorAll('.role-chip.selected').forEach(c => c.classList.remove('selected'));
+    selectedRoleIds = new Set();
+    if (clearStatus) document.getElementById('status-msg').textContent = '';
+  }
+
+  document.getElementById('cancel-edit-btn').onclick = () => resetForm();
+
+  function toKstInputValue(utcIsoString) {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+    }).formatToParts(new Date(utcIsoString));
+    const v = Object.fromEntries(parts.map(part => [part.type, part.value]));
+    return `${v.year}-${v.month}-${v.day}T${v.hour}:${v.minute}`;
+  }
+
+  window.editSchedule = async id => {
+    const schedule = currentSchedules.find(s => String(s.id) === String(id));
+    if (!schedule) return;
+    editingScheduleId = schedule.id;
+    document.getElementById('form-title').textContent = '예약 수정하기';
+    document.getElementById('start-at-label').textContent = '다음 실행 날짜 및 시간 (KST 기준)';
+    document.getElementById('create-btn').textContent = '수정 저장하기';
+    document.getElementById('cancel-edit-btn').style.display = 'block';
+    document.getElementById('guild-select').value = String(schedule.guild_id);
+    await loadChannels(String(schedule.channel_id));
+    await loadRoles(schedule.role_id ? String(schedule.role_id).split(',') : []);
+    document.getElementById('message-input').value = schedule.message || '';
+    document.getElementById('char-count').textContent = `${document.getElementById('message-input').value.length} / 2000`;
+    document.getElementById('start-at-input').value = toKstInputValue(schedule.next_run_at);
+    document.getElementById('months-input').value = schedule.months;
+    document.getElementById('days-input').value = schedule.days;
+    document.getElementById('hours-input').value = schedule.hours;
+    document.getElementById('minutes-input').value = schedule.minutes;
+    document.getElementById('status-msg').textContent = '수정할 내용을 바꾸고 저장하세요.';
+    setTab('new', false);
+    document.getElementById('form-section').scrollIntoView({ behavior: 'smooth' });
+  };
+
+  function roleNamesFor(idString, guildId) {
     if (!idString) return [];
     const ids = idString.split(",");
+    const roles = roleCache.get(String(guildId)) || currentRoles;
     return ids.map(id => {
-      const r = currentRoles.find(r => r.id === id);
+      const r = roles.find(r => String(r.id) === String(id));
       return r ? r.name : null;
     }).filter(Boolean);
   }
@@ -516,6 +582,14 @@
 
   async function loadSchedules() {
     const schedules = await api("/api/schedules");
+    currentSchedules = schedules;
+    const guildIds = [...new Set(schedules.map(s => String(s.guild_id)))];
+    await Promise.all(guildIds.map(async guildId => {
+      if (!roleCache.has(guildId)) {
+        try { roleCache.set(guildId, await api(`/api/guilds/${guildId}/roles`)); }
+        catch { roleCache.set(guildId, []); }
+      }
+    }));
     const container = document.getElementById('schedules-list');
 
     if (!schedules.length) {
@@ -523,35 +597,39 @@
       return;
     }
 
-    container.innerHTML = `<div class="timeline">` + schedules.map(s => {
+    container.innerHTML = `<ul class="list">` + schedules.map(s => {
       const enabled = Number(s.enabled);
-      const roleNames = roleNamesFor(s.role_id);
+      const roleNames = roleNamesFor(s.role_id, s.guild_id);
       const formattedTime = formatKstTime(s.next_run_at);
       return `
-      <div class="tl-item ${enabled ? '' : 'paused'}">
-        <div class="tl-node"></div>
-        <div class="tl-card">
-          <div class="tl-message">${escapeHtml(s.message)}</div>
-          <div class="tl-meta">
-            <span class="badge ${enabled ? 'on' : 'off'}"><span class="dot"></span>${enabled ? '활성화' : '일시중지'}</span>
-            <span class="tl-time">${escapeHtml(formattedTime)}</span>
-            <span class="sep">·</span>
-            <span>${s.months}M ${s.days}D ${s.hours}H ${s.minutes}Min 반복</span>
-            ${roleNames.length ? `<span class="sep">·</span><span>${roleNames.map(escapeHtml).join(', ')}</span>` : ''}
-          </div>
-          <div class="tl-actions">
-            <button class="act-toggle" onclick="toggleSchedule('${s.id}')">${enabled ? '일시중지' : '재개'}</button>
-            <button class="act-delete" onclick="deleteSchedule('${s.id}')">삭제</button>
-          </div>
+      <li class="list-item ${enabled ? '' : 'paused'}">
+        <div class="list-top">
+          <div class="list-message">${escapeHtml(s.message)}</div>
+          <span class="badge ${enabled ? 'on' : 'off'}">${enabled ? '활성화' : '일시중지'}</span>
         </div>
-      </div>`;
-    }).join('') + `</div>`;
+        <div class="list-meta">
+          <span class="list-time">${escapeHtml(formattedTime)}</span>
+          <span class="sep">·</span>
+          <span>${s.months}M ${s.days}D ${s.hours}H ${s.minutes}Min 반복</span>
+          ${s.guild_name ? `<span class="sep">·</span><span>${escapeHtml(s.guild_name)}</span>` : ''}
+          ${roleNames.length ? `<span class="sep">·</span><span>${roleNames.map(escapeHtml).join(', ')}</span>` : ''}
+        </div>
+        <div class="list-actions">
+          <button class="act-edit" onclick="editSchedule('${s.id}')">수정</button>
+          <button class="act-toggle" onclick="toggleSchedule('${s.id}')">${enabled ? '일시중지' : '재개'}</button>
+          <button class="act-delete" onclick="deleteSchedule('${s.id}')">삭제</button>
+        </div>
+      </li>`;
+    }).join('') + `</ul>`;
   }
 
-  window.toggleSchedule = async id => { await api(`/api/schedules/${id}/toggle`, { method: "POST" }); await loadSchedules(); };
+  window.toggleSchedule = async id => { try { await api(`/api/schedules/${id}/toggle`, { method: "POST" }); } catch (e) { showModal('변경 실패', e.message); } await loadSchedules(); };
   window.deleteSchedule = async id => {
     showModal('예약 삭제', '이 예약을 정말로 삭제하시겠습니까?', async () => {
-      await api(`/api/schedules/${id}`, { method: "DELETE" });
+      try {
+        await api(`/api/schedules/${id}`, { method: "DELETE" });
+        if (String(editingScheduleId) === String(id)) resetForm();
+      } catch (e) { showModal('삭제 실패', e.message); }
       await loadSchedules();
     }, true);
   };
@@ -559,6 +637,30 @@
   function escapeHtml(value) {
     return String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#039;');
   }
+
+  // 테마 토글 (저장된 값이 없으면 시스템 설정 따름)
+  (function initTheme() {
+    const saved = localStorage.getItem('theme');
+    if (saved === 'light' || saved === 'dark') document.documentElement.dataset.theme = saved;
+    document.getElementById('theme-toggle').onclick = () => {
+      const current = document.documentElement.dataset.theme
+        || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      const next = current === 'dark' ? 'light' : 'dark';
+      document.documentElement.dataset.theme = next;
+      localStorage.setItem('theme', next);
+    };
+  })();
+
+
+  // 하단 탭 전환 (폰): 예약 목록 / 새 예약
+  function setTab(tab, scroll = true) {
+    document.body.dataset.tab = tab;
+    document.getElementById('tab-list').classList.toggle('active', tab === 'list');
+    document.getElementById('tab-new').classList.toggle('active', tab === 'new');
+    if (scroll) window.scrollTo({ top: 0 });
+  }
+  document.getElementById('tab-list').onclick = () => setTab('list');
+  document.getElementById('tab-new').onclick = () => setTab('new');
 
   init();
 </script>
